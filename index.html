@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PoietesDev // 3D Universe — Chevy Tafsir Alamsyach</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #030508;
+      --panel: rgba(10, 14, 22, 0.78);
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --emerald: #10b981;
+      --cyan: #06b6d4;
+      --violet: #8b5cf6;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: radial-gradient(circle at 50% 45%, #0c1424 0%, var(--bg) 68%);
+      color: var(--text);
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      cursor: grab;
+    }
+    #canvas-container:active { cursor: grabbing; }
+
+    /* Top HUD */
+    .hud-top {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 24px;
+      pointer-events: none;
+      background: linear-gradient(to bottom, rgba(3, 5, 8, 0.85), transparent);
+    }
+    .brand { pointer-events: auto; }
+    .brand-title {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: 0.08em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-title span { color: var(--emerald); }
+    .status-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 12px var(--emerald);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .hud-actions {
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .btn {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.05em;
+      color: var(--text);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 8px 13px;
+      border-radius: 8px;
+      cursor: pointer;
+      backdrop-filter: blur(12px);
+      transition: all 0.2s ease;
+    }
+    .btn:hover {
+      border-color: var(--emerald);
+      background: rgba(16, 185, 129, 0.14);
+      color: #fff;
+    }
+    .btn.active {
+      border-color: var(--emerald);
+      background: rgba(16, 185, 129, 0.2);
+      color: var(--emerald);
+    }
+    .btn-primary {
+      background: var(--emerald);
+      color: #022c22;
+      border-color: var(--emerald);
+      font-weight: 700;
+    }
+    .btn-primary:hover { background: #34d399; color: #022c22; }
+
+    /* Hover Tooltip */
+    #tooltip {
+      position: fixed;
+      z-index: 20;
+      pointer-events: none;
+      opacity: 0;
+      transform: translate(-50%, -120%);
+      transition: opacity 0.15s ease;
+      background: rgba(6, 10, 18, 0.92);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      backdrop-filter: blur(10px);
+      padding: 8px 12px;
+      border-radius: 10px;
+      min-width: 170px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+    }
+    #tooltip .tt-cat {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      color: var(--emerald);
+      letter-spacing: 0.08em;
+    }
+    #tooltip .tt-title { font-size: 13px; font-weight: 600; margin-top: 2px; }
+    #tooltip .tt-lib {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    /* Bottom Dock */
+    .hud-bottom {
+      position: fixed;
+      bottom: 18px; left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      width: min(94vw, 1060px);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: center;
+      pointer-events: none;
+    }
+    .filter-bar, .dock-scroll {
+      pointer-events: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+      border-radius: 12px;
+      padding: 6px;
+      display: flex;
+      gap: 6px;
+    }
+    .dock-scroll {
+      max-width: 100%;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .dock-scroll::-webkit-scrollbar { display: none; }
+    .chip {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      white-space: nowrap;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .chip:hover { color: #fff; background: rgba(255,255,255,0.06); }
+    .chip.active {
+      color: #fff;
+      background: rgba(16, 185, 129, 0.2);
+      border-color: rgba(16, 185, 129, 0.5);
+    }
+
+    /* Holographic Drawer */
+    .drawer {
+      position: fixed;
+      top: 78px; right: 20px; bottom: 118px;
+      width: min(390px, calc(100vw - 40px));
+      z-index: 15;
+      background: rgba(8, 12, 20, 0.9);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: 16px;
+      backdrop-filter: blur(18px);
+      padding: 22px;
+      overflow-y: auto;
+      transform: translateX(120%);
+      transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+    }
+    .drawer.open { transform: translateX(0); }
+    .drawer-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .badge {
+      display: inline-block;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--emerald);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      margin-bottom: 8px;
+    }
+    .drawer h2 { font-size: 20px; line-height: 1.25; }
+    .drawer-section { margin-top: 16px; }
+    .drawer-section h4 {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--cyan);
+      letter-spacing: 0.08em;
+      margin-bottom: 6px;
+    }
+    .drawer-section p { font-size: 13px; color: #cbd5e1; line-height: 1.6; }
+    .stack-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .stack-pill {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: #e2e8f0;
+    }
+    .close-x {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      width: 30px; height: 30px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 16px;
+    }
+    .close-x:hover { color: #fff; border-color: #fff; }
+
+    /* Modals (Terminal & Contact) */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: rgba(2, 4, 8, 0.72);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      width: min(640px, 100%);
+      background: #0a0f18;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 25px 80px rgba(0, 0, 0, 0.75);
+    }
+    .modal-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      background: rgba(255, 255, 255, 0.03);
+      border-bottom: 1px solid var(--border);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+    }
+    .dots { display: flex; gap: 6px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; }
+    .dot.r { background: #ef4444; }
+    .dot.y { background: #f59e0b; }
+    .dot.g { background: #10b981; }
+
+    /* Terminal Body */
+    .term-body {
+      padding: 16px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12.5px;
+      height: 300px;
+      overflow-y: auto;
+      line-height: 1.65;
+      color: #d1fae5;
+    }
+    .term-line { margin-bottom: 8px; white-space: pre-wrap; }
+    .term-prompt { color: var(--emerald); }
+    .term-input-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-top: 1px solid var(--border);
+      background: rgba(0,0,0,0.3);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12.5px;
+    }
+    .term-input-row input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #fff;
+      font-family: inherit;
+      font-size: inherit;
+    }
+    .term-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 10px 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* Contact Body */
+    .contact-body { padding: 22px; display: flex; flex-direction: column; gap: 12px; }
+    .contact-card {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.03);
+      font-size: 13px;
+    }
+    .contact-card small {
+      display: block;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+
+    @media (max-width: 720px) {
+      .hud-top { padding: 12px 14px; flex-direction: column; align-items: flex-start; gap: 10px; }
+      .brand-sub { display: none; }
+      .drawer { top: auto; bottom: 112px; right: 12px; left: 12px; width: auto; max-height: 55vh; }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <header class="hud-top">
+    <div class="brand">
+      <div class="brand-title">
+        <div class="status-dot"></div>
+        POIETESDEV <span>// UNIVERSE</span>
+      </div>
+      <div class="brand-sub">Chevy Tafsir Alamsyach — Full-Stack Developer & Founder @ Arca Solusi Semesta</div>
+    </div>
+    <div class="hud-actions">
+      <button id="btn-orbit" class="btn active">AUTO-ORBIT: ON</button>
+      <button id="btn-reset" class="btn">RESET VIEW</button>
+      <button id="btn-terminal" class="btn">>_ TERMINAL</button>
+      <button id="btn-contact" class="btn btn-primary">CONTACT</button>
+    </div>
+  </header>
+
+  <div id="tooltip">
+    <div class="tt-cat" id="tt-cat"></div>
+    <div class="tt-title" id="tt-title"></div>
+    <div class="tt-lib" id="tt-lib"></div>
+  </div>
+
+  <aside class="drawer" id="drawer">
+    <div class="drawer-header">
+      <div>
+        <span class="badge" id="d-cat"></span>
+        <h2 id="d-title"></h2>
+      </div>
+      <button class="close-x" id="d-close">×</button>
+    </div>
+    <div class="drawer-section">
+      <h4>PRIMARY LIBRARY</h4>
+      <span class="stack-pill" id="d-lib" style="border-color: var(--emerald); color: var(--emerald);"></span>
+    </div>
+    <div class="drawer-section">
+      <h4>OVERVIEW & PROBLEM</h4>
+      <p id="d-desc"></p>
+    </div>
+    <div class="drawer-section">
+      <h4>ARCHITECTURE & STACK</h4>
+      <div class="stack-list" id="d-stack"></div>
+    </div>
+    <div class="drawer-section">
+      <h4>KEY HIGHLIGHTS</h4>
+      <p id="d-high"></p>
+    </div>
+    <div class="drawer-section" style="margin-top:20px;">
+      <button class="btn" style="width:100%;" id="d-return">← RETURN TO ORBIT VIEW</button>
+    </div>
+  </aside>
+
+  <nav class="hud-bottom">
+    <div class="filter-bar" id="filter-bar">
+      <button class="chip active" data-filter="ALL">ALL (10)</button>
+      <button class="chip" data-filter="SAAS">SAAS</button>
+      <button class="chip" data-filter="CLIENT">CLIENT</button>
+      <button class="chip" data-filter="OPEN SOURCE">OPEN SOURCE</button>
+    </div>
+    <div class="dock-scroll" id="quick-jump"></div>
+  </nav>
+
+  <!-- Terminal Modal -->
+  <div class="modal-overlay" id="modal-terminal">
+    <div class="modal">
+      <div class="modal-bar">
+        <div class="dots"><div class="dot r"></div><div class="dot y"></div><div class="dot g"></div></div>
+        <span>chevy@poietesdev:~</span>
+        <button class="close-x" data-close="modal-terminal" style="width:24px;height:24px;font-size:14px;">×</button>
+      </div>
+      <div class="term-body" id="term-body">
+        <div class="term-line">Welcome to <span style="color:#10b981;">PoietesDev OS v3.0</span> — Interactive 3D Portfolio Shell.</div>
+        <div class="term-line">Ketik <b>help</b> atau klik shortcut di bawah untuk melihat data.</div>
+      </div>
+      <div class="term-input-row">
+        <span class="term-prompt">$</span>
+        <input id="term-input" type="text" placeholder="type command (help, whoami, stack, projects, contact, clear)..." autocomplete="off" />
+      </div>
+      <div class="term-chips">
+        <button class="chip" data-cmd="help">help</button>
+        <button class="chip" data-cmd="whoami">whoami</button>
+        <button class="chip" data-cmd="stack">stack</button>
+        <button class="chip" data-cmd="projects">projects</button>
+        <button class="chip" data-cmd="contact">contact</button>
+        <button class="chip" data-cmd="clear">clear</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contact Modal -->
+  <div class="modal-overlay" id="modal-contact">
+    <div class="modal" style="max-width:480px;">
+      <div class="modal-bar">
+        <span>DIRECT TRANSMISSION // CONTACT</span>
+        <button class="close-x" data-close="modal-contact" style="width:24px;height:24px;font-size:14px;">×</button>
+      </div>
+      <div class="contact-body">
+        <div class="contact-card">
+          <div><small>EMAIL</small>chevy@arcasolusisemesta.com</div>
+          <button class="btn" onclick="copyText('chevy@arcasolusisemesta.com', this)">COPY</button>
+        </div>
+        <div class="contact-card">
+          <div><small>WHATSAPP</small>+62 831-7576-5979</div>
+          <button class="btn" onclick="copyText('+62 831-7576-5979', this)">COPY</button>
+        </div>
+        <div class="contact-card">
+          <div><small>GITHUB HANDLE</small>PoietesDev</div>
+          <button class="btn" onclick="copyText('PoietesDev', this)">COPY</button>
+        </div>
+        <div class="contact-card">
+          <div><small>LINKEDIN</small>linkedin.com/in/chevy-tafsir-alamsyach</div>
+          <button class="btn" onclick="copyText('linkedin.com/in/chevy-tafsir-alamsyach', this)">COPY</button>
+        </div>
+        <p style="font-size:12px;color:#94a3b8;text-align:center;margin-top:4px;">
+          Based in Tulungagung, East Java • Available for Remote Roles & B2B Projects
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    // ---------- PROJECT DATA ----------
+    const PROJECTS = [
+      {
+        id: "arca-suite",
+        title: "Arca Solusi Semesta Suite",
+        cat: "SAAS",
+        lib: "NEXT.JS",
+        short: "NXT",
+        color: 0x10b981,
+        hex: "#10b981",
+        orbitR: 13.5, angle: 0.0, y: 1.4,
+        desc: "Ekosistem SaaS modular 8 produk (Arca POS, Ritel, Kos, CS, School Fin, Core, ArcaBot, Arca QRIS) beserta rebuild website resmi arcasolusisemesta.com.",
+        stack: ["Next.js", "TypeScript", "Tailwind CSS", "Node.js", "MySQL", "PostgreSQL"],
+        highlights: "Arsitektur modular monolith yang scalable untuk operasional UMKM & enterprise di Indonesia."
+      },
+      {
+        id: "arcabot",
+        title: "ArcaBot OCR & WA",
+        cat: "SAAS",
+        lib: "BAILEYS / AI",
+        short: "BOT",
+        color: 0x22c55e,
+        hex: "#22c55e",
+        orbitR: 14.5, angle: 0.65, y: -2.2,
+        desc: "Asisten akuntansi WhatsApp otomatis dengan pipeline OCR struk multimodal untuk pencatatan & rekap laporan keuangan otomatis.",
+        stack: ["Node.js", "@whiskeysockets/baileys", "Gemini API", "Groq API", "OCR.space", "ExcelJS", "MySQL"],
+        highlights: "Ekstraksi struk instan via WA, generate Excel otomatis, dan integrasi multi-cabang."
+      },
+      {
+        id: "arca-qris",
+        title: "Arca QRIS / arca-payment",
+        cat: "SAAS",
+        lib: "JAVA / QRIS",
+        short: "JVA",
+        color: 0xf59e0b,
+        hex: "#f59e0b",
+        orbitR: 15.2, angle: 1.32, y: 2.8,
+        desc: "Sistem verifikasi pembayaran QRIS real-time menggunakan native Android NotificationListenerService bridge yang ditulis dalam Java via Capacitor.",
+        stack: ["Java", "Android SDK", "Capacitor", "Node.js", "Webhook", "QRIS Payload"],
+        highlights: "Deteksi notifikasi pembayaran masuk secara real-time tanpa menunggu polling manual."
+      },
+      {
+        id: "fruna-florist",
+        title: "Fruna Florist",
+        cat: "CLIENT",
+        lib: "SEO / ADS",
+        short: "SEO",
+        color: 0xec4899,
+        hex: "#ec4899",
+        orbitR: 13.8, angle: 2.0, y: -1.6,
+        desc: "Pengelolaan website live, technical SEO, Google Tag Manager, Search Console, dan kampanye Google Ads untuk bisnis florist di Bali.",
+        stack: ["Technical SEO", "Google Tag Manager", "Google Ads", "Search Console", "Vercel"],
+        highlights: "Meningkatkan visibilitas organik dan tracking konversi iklan secara terstruktur."
+      },
+      {
+        id: "ba-inspirasi",
+        title: "BA Inspirasi Portal",
+        cat: "CLIENT",
+        lib: "THREE.JS",
+        short: "3D",
+        color: 0x06b6d4,
+        hex: "#06b6d4",
+        orbitR: 16.0, angle: 2.68, y: 1.8,
+        desc: "Portal web modern untuk perusahaan arsitektur & konstruksi di Yogyakarta dengan showcase interaktif.",
+        stack: ["Next.js", "Node.js", "Tailwind CSS", "Three.js", "TypeScript"],
+        highlights: "Perpaduan estetika portofolio arsitektur dengan performa SSR cepat."
+      },
+      {
+        id: "mykasih-kalori",
+        title: "MYKASIH & Kontrol Kalori",
+        cat: "CLIENT",
+        lib: "REACT",
+        short: "RCT",
+        color: 0x3b82f6,
+        hex: "#3b82f6",
+        orbitR: 14.8, angle: 3.35, y: -2.6,
+        desc: "Prototipe portal layanan kesejahteraan (MYKASIH CARE) serta platform monitoring diet dan member (Kontrol Kalori).",
+        stack: ["React.js", "Next.js", "Tailwind CSS", "REST API", "Vercel"],
+        highlights: "Antarmuka dashboard bersih untuk pemantauan data pengguna & metrik harian."
+      },
+      {
+        id: "node-mysql-kit",
+        title: "node-mysql-production-kit",
+        cat: "OPEN SOURCE",
+        lib: "NODE + MYSQL",
+        short: "SQL",
+        color: 0x0ea5e9,
+        hex: "#0ea5e9",
+        orbitR: 15.5, angle: 4.02, y: 2.2,
+        desc: "Starter kit backend modular siap produksi berbasis Node.js, Express, dan MySQL dengan struktur folder rapi.",
+        stack: ["Node.js", "Express.js", "MySQL", "Sequelize ORM"],
+        highlights: "Mempercepat bootstrapping API produksi dengan pola arsitektur terstandar."
+      },
+      {
+        id: "webhook-idempotency",
+        title: "express-webhook-idempotency",
+        cat: "OPEN SOURCE",
+        lib: "EXPRESS",
+        short: "EXP",
+        color: 0xa855f7,
+        hex: "#a855f7",
+        orbitR: 14.2, angle: 4.68, y: -1.4,
+        desc: "Middleware Express.js untuk mencegah eksekusi ganda (double processing) pada event webhook pembayaran & sistem eksternal.",
+        stack: ["Express.js", "Node.js", "Middleware", "Idempotency"],
+        highlights: "Menjaga konsistensi transaksi saat terjadi retry webhook dari payment gateway."
+      },
+      {
+        id: "qris-payload-kit",
+        title: "qris-payload-kit",
+        cat: "OPEN SOURCE",
+        lib: "TYPESCRIPT",
+        short: "TS",
+        color: 0x14b8a6,
+        hex: "#14b8a6",
+        orbitR: 15.0, angle: 5.3, y: 1.5,
+        desc: "Utility kit TypeScript untuk parsing, validasi checksum CRC16, dan generate payload QRIS dinamis.",
+        stack: ["TypeScript", "EMVCo QRIS", "CRC16", "Node.js"],
+        highlights: "Ringan, zero-dependency bloat, dan mudah diintegrasikan ke sistem POS."
+      },
+      {
+        id: "itachi-crow-meet",
+        title: "itachi-crow-meet",
+        cat: "OPEN SOURCE",
+        lib: "CHROME",
+        short: "EXT",
+        color: 0xef4444,
+        hex: "#ef4444",
+        orbitR: 13.6, angle: 5.88, y: -2.0,
+        desc: "Ekstensi Google Chrome eksperimental untuk Google Meet — proyek rekreasional di repo gabut.",
+        stack: ["JavaScript", "Chrome Extensions API", "CSS Animation"],
+        highlights: "Bukti eksplorasi kreatif & recreational coding di luar proyek komersial."
+      }
+    ];
+
+    const CORE_ICONS = [
+      { label: "NEXT", color: "#f8fafc" },
+      { label: "NODE", color: "#22c55e" },
+      { label: "TS", color: "#3b82f6" },
+      { label: "MYSQL", color: "#0ea5e9" },
+      { label: "REACT", color: "#06b6d4" },
+      { label: "JAVA", color: "#f59e0b" }
+    ];
+
+    // ---------- PROCEDURAL CANVAS TEXTURE BADGES ----------
+    function makeBadgeTexture(shortText, subText, accentHex) {
+      const c = document.createElement("canvas");
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext("2d");
+
+      // Outer glow
+      const grad = ctx.createRadialGradient(128, 128, 28, 128, 128, 118);
+      grad.addColorStop(0, accentHex + "55");
+      grad.addColorStop(0.65, accentHex + "18");
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(128, 128, 118, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Badge circle
+      ctx.fillStyle = "rgba(8, 12, 20, 0.92)";
+      ctx.strokeStyle = accentHex;
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.arc(128, 128, 76, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Short code
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 46px JetBrains Mono, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(shortText, 128, subText ? 116 : 130);
+
+      // Sub label
+      if (subText) {
+        ctx.fillStyle = accentHex;
+        ctx.font = "bold 20px JetBrains Mono, monospace";
+        ctx.fillText(subText, 128, 160);
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    // ---------- THREE.JS SCENE ----------
+    const container = document.getElementById("canvas-container");
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 200);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    // Lights
+    scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+    const coreLight = new THREE.PointLight(0x10b981, 3.2, 60);
+    scene.add(coreLight);
+    const rimLight = new THREE.PointLight(0x06b6d4, 1.5, 80);
+    rimLight.position.set(18, 12, -16);
+    scene.add(rimLight);
+
+    // Starfield
+    const starGeo = new THREE.BufferGeometry();
+    const starCount = 1300;
+    const starPos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount * 3; i++) {
+      starPos[i] = (Math.random() - 0.5) * 140;
+    }
+    starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
+    const starMat = new THREE.PointsMaterial({ color: 0x94a3b8, size: 0.18, transparent: true, opacity: 0.65 });
+    const stars = new THREE.Points(starGeo, starMat);
+    scene.add(stars);
+
+    // Arca Neural Core
+    const coreGroup = new THREE.Group();
+    const coreWire = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(3.1, 1),
+      new THREE.MeshBasicMaterial({ color: 0x10b981, wireframe: true, transparent: true, opacity: 0.78 })
+    );
+    const coreInner = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(2.1, 0),
+      new THREE.MeshPhongMaterial({ color: 0x059669, emissive: 0x064e3b, transparent: true, opacity: 0.55, shininess: 90 })
+    );
+    coreGroup.add(coreWire, coreInner);
+
+    // 3 Orbital Rings
+    [
+      { r: 5.2, color: 0x10b981, rx: Math.PI / 2.2, ry: 0.25 },
+      { r: 6.4, color: 0x06b6d4, rx: Math.PI / 3.0, ry: -0.6 },
+      { r: 7.4, color: 0x8b5cf6, rx: Math.PI / 1.7, ry: 0.9 }
+    ].forEach(cfg => {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(cfg.r, 0.045, 16, 120),
+        new THREE.MeshBasicMaterial({ color: cfg.color, transparent: true, opacity: 0.55 })
+      );
+      ring.rotation.x = cfg.rx;
+      ring.rotation.y = cfg.ry;
+      coreGroup.add(ring);
+    });
+    scene.add(coreGroup);
+
+    // Orbiting Core Tech Ring (6 library icons)
+    const techRingGroup = new THREE.Group();
+    CORE_ICONS.forEach((ic, idx) => {
+      const a = (idx / CORE_ICONS.length) * Math.PI * 2;
+      const tex = makeBadgeTexture(ic.label, "", ic.color);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+      sp.scale.set(2.0, 2.0, 1);
+      sp.position.set(Math.cos(a) * 8.2, Math.sin(a * 2) * 0.8, Math.sin(a) * 8.2);
+      techRingGroup.add(sp);
+    });
+    scene.add(techRingGroup);
+
+    // Project Nodes + Floating Library Badges
+    const nodeGroups = [];
+    const pickables = [];
+
+    PROJECTS.forEach((p) => {
+      const g = new THREE.Group();
+      const x = Math.cos(p.angle) * p.orbitR;
+      const z = Math.sin(p.angle) * p.orbitR;
+      g.position.set(x, p.y, z);
+
+      // Satellite mesh
+      const mesh = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.95, 0),
+        new THREE.MeshPhongMaterial({ color: p.color, emissive: p.color, emissiveIntensity: 0.3, shininess: 80 })
+      );
+      mesh.userData = { project: p };
+
+      // Halo ring
+      const halo = new THREE.Mesh(
+        new THREE.TorusGeometry(1.45, 0.04, 12, 64),
+        new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.55 })
+      );
+      halo.rotation.x = Math.PI / 2;
+
+      // Floating Library Icon Sprite
+      const spriteMat = new THREE.SpriteMaterial({
+        map: makeBadgeTexture(p.short, p.lib.split(" ")[0], p.hex),
+        transparent: true
+      });
+      const sprite = new THREE.Sprite(spriteMat);
+      sprite.scale.set(2.9, 2.9, 1);
+      sprite.position.set(0, 2.25, 0);
+      sprite.userData = { project: p };
+
+      // Subtle connecting line to core
+      const lineGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(-x, -p.y, -z)
+      ]);
+      const lineMat = new THREE.LineBasicMaterial({ color: p.color, transparent: true, opacity: 0.14 });
+      const line = new THREE.Line(lineGeo, lineMat);
+
+      g.add(mesh, halo, sprite, line);
+      scene.add(g);
+
+      nodeGroups.push({ project: p, group: g, mesh, halo, sprite, line });
+      pickables.push(mesh, sprite);
+    });
+
+    // ---------- CAMERA ORBIT & FLY-TO ----------
+    let spherical = { theta: 0.4, phi: 1.25, radius: 31 };
+    let targetSpherical = { ...spherical };
+    let lookTarget = new THREE.Vector3(0, 0, 0);
+    let desiredLook = new THREE.Vector3(0, 0, 0);
+    let autoOrbit = true;
+    let isDragging = false;
+    let lastX = 0, lastY = 0, dragDist = 0;
+
+    function updateCameraFromSpherical() {
+      spherical.phi = Math.max(0.25, Math.min(Math.PI - 0.25, spherical.phi));
+      spherical.radius = Math.max(10, Math.min(58, spherical.radius));
+      const sinP = Math.sin(spherical.phi);
+      camera.position.set(
+        lookTarget.x + spherical.radius * sinP * Math.sin(spherical.theta),
+        lookTarget.y + spherical.radius * Math.cos(spherical.phi),
+        lookTarget.z + spherical.radius * sinP * Math.cos(spherical.theta)
+      );
+      camera.lookAt(lookTarget);
+    }
+
+    // Pointer Events
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+    const tooltip = document.getElementById("tooltip");
+
+    renderer.domElement.addEventListener("pointerdown", (e) => {
+      isDragging = true;
+      dragDist = 0;
+      lastX = e.clientX;
+      lastY = e.clientY;
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+      if (isDragging) {
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        dragDist += Math.hypot(dx, dy);
+        targetSpherical.theta -= dx * 0.006;
+        targetSpherical.phi -= dy * 0.006;
+        lastX = e.clientX;
+        lastY = e.clientY;
+      }
+
+      // Hover raycast
+      raycaster.setFromCamera(mouse, camera);
+      const hits = raycaster.intersectObjects(pickables);
+      if (hits.length > 0 && !isDragging) {
+        const p = hits[0].object.userData.project;
+        document.getElementById("tt-cat").textContent = p.cat;
+        document.getElementById("tt-title").textContent = p.title;
+        document.getElementById("tt-lib").textContent = "LIB: " + p.lib;
+        tooltip.style.left = e.clientX + "px";
+        tooltip.style.top = e.clientY + "px";
+        tooltip.style.opacity = "1";
+        renderer.domElement.style.cursor = "pointer";
+      } else {
+        tooltip.style.opacity = "0";
+        if (!isDragging) renderer.domElement.style.cursor = "grab";
+      }
+    });
+
+    window.addEventListener("pointerup", () => {
+      if (isDragging && dragDist < 6) {
+        raycaster.setFromCamera(mouse, camera);
+        const hits = raycaster.intersectObjects(pickables);
+        if (hits.length > 0) {
+          focusProject(hits[0].object.userData.project.id);
+        }
+      }
+      isDragging = false;
+    });
+
+    renderer.domElement.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      targetSpherical.radius += e.deltaY * 0.025;
+      targetSpherical.radius = Math.max(10, Math.min(58, targetSpherical.radius));
+    }, { passive: false });
+
+    // ---------- UI INTERACTIONS ----------
+    const quickJump = document.getElementById("quick-jump");
+    PROJECTS.forEach((p) => {
+      const b = document.createElement("button");
+      b.className = "chip";
+      b.dataset.id = p.id;
+      b.dataset.cat = p.cat;
+      b.textContent = p.title;
+      b.onclick = () => focusProject(p.id);
+      quickJump.appendChild(b);
+    });
+
+    function focusProject(id) {
+      const entry = nodeGroups.find(n => n.project.id === id);
+      if (!entry) return;
+      const p = entry.project;
+
+      autoOrbit = false;
+      document.getElementById("btn-orbit").classList.remove("active");
+      document.getElementById("btn-orbit").textContent = "AUTO-ORBIT: OFF";
+
+      const pos = entry.group.position;
+      desiredLook.copy(pos);
+      targetSpherical.theta = Math.atan2(pos.x, pos.z) + 0.3;
+      targetSpherical.phi = 1.25;
+      targetSpherical.radius = 12;
+
+      document.getElementById("d-cat").textContent = p.cat;
+      document.getElementById("d-title").textContent = p.title;
+      document.getElementById("d-lib").textContent = p.lib;
+      document.getElementById("d-desc").textContent = p.desc;
+      document.getElementById("d-high").textContent = p.highlights;
+      document.getElementById("d-stack").innerHTML = p.stack.map(s => `<span class="stack-pill">${s}</span>`).join("");
+      document.getElementById("drawer").classList.add("open");
+
+      document.querySelectorAll("#quick-jump .chip").forEach(c => {
+        c.classList.toggle("active", c.dataset.id === id);
+      });
+    }
+
+    function resetView() {
+      desiredLook.set(0, 0, 0);
+      targetSpherical = { theta: targetSpherical.theta, phi: 1.25, radius: 31 };
+      document.getElementById("drawer").classList.remove("open");
+      document.querySelectorAll("#quick-jump .chip").forEach(c => c.classList.remove("active"));
+    }
+
+    document.getElementById("btn-reset").onclick = resetView;
+    document.getElementById("d-close").onclick = resetView;
+    document.getElementById("d-return").onclick = resetView;
+
+    document.getElementById("btn-orbit").onclick = (e) => {
+      autoOrbit = !autoOrbit;
+      e.target.classList.toggle("active", autoOrbit);
+      e.target.textContent = "AUTO-ORBIT: " + (autoOrbit ? "ON" : "OFF");
+    };
+
+    // Category Filter
+    document.querySelectorAll("#filter-bar .chip").forEach(btn => {
+      btn.onclick = () => {
+        const f = btn.dataset.filter;
+        document.querySelectorAll("#filter-bar .chip").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+
+        nodeGroups.forEach(n => {
+          const match = (f === "ALL" || n.project.cat === f);
+          n.mesh.material.transparent = true;
+          n.mesh.material.opacity = match ? 1 : 0.16;
+          n.sprite.material.opacity = match ? 1 : 0.18;
+          n.halo.material.opacity = match ? 0.55 : 0.08;
+          n.line.material.opacity = match ? 0.16 : 0.02;
+        });
+
+        document.querySelectorAll("#quick-jump .chip").forEach(c => {
+          c.style.display = (f === "ALL" || c.dataset.cat === f) ? "inline-block" : "none";
+        });
+      };
+    });
+
+    // Modals
+    document.getElementById("btn-terminal").onclick = () => document.getElementById("modal-terminal").classList.add("open");
+    document.getElementById("btn-contact").onclick = () => document.getElementById("modal-contact").classList.add("open");
+    document.querySelectorAll("[data-close]").forEach(btn => {
+      btn.onclick = () => document.getElementById(btn.dataset.close).classList.remove("open");
+    });
+
+    window.copyText = (txt, btn) => {
+      navigator.clipboard.writeText(txt);
+      const old = btn.textContent;
+      btn.textContent = "COPIED!";
+      setTimeout(() => btn.textContent = old, 1400);
+    };
+
+    // Terminal Logic
+    const termBody = document.getElementById("term-body");
+    const termInput = document.getElementById("term-input");
+    const COMMANDS = {
+      help: "Available commands: whoami, stack, projects, contact, clear",
+      whoami: "Chevy Tafsir Alamsyach (PoietesDev)\nFull-Stack Web Developer & Founder of Arca Solusi Semesta\nLocation: Tulungagung, East Java, ID | Experience: 4+ Years",
+      stack: "Frontend : Next.js, React.js, TypeScript, Tailwind CSS, Three.js\nBackend  : Node.js, Express.js, PHP (CodeIgniter), Golang, Python\nDatabase : MySQL, PostgreSQL, MongoDB\nExtra    : @whiskeysockets/baileys, Gemini/Groq OCR, Java Android QRIS",
+      projects: PROJECTS.map((p, i) => `${i + 1}. [${p.cat}] ${p.title} (${p.lib})`).join("\n"),
+      contact: "Email    : chevy@arcasolusisemesta.com\nWhatsApp : +62 831-7576-5979\nGitHub   : PoietesDev\nLinkedIn : linkedin.com/in/chevy-tafsir-alamsyach"
+    };
+
+    function runCmd(raw) {
+      const cmd = raw.trim().toLowerCase();
+      if (!cmd) return;
+      if (cmd === "clear") { termBody.innerHTML = ""; return; }
+      const out = COMMANDS[cmd] || `Command not found: ${cmd}. Ketik 'help' untuk daftar perintah.`;
+      termBody.innerHTML += `<div class="term-line"><span class="term-prompt">$</span> ${raw}</div><div class="term-line" style="color:#94a3b8;">${out}</div>`;
+      termBody.scrollTop = termBody.scrollHeight;
+    }
+    termInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { runCmd(termInput.value); termInput.value = ""; }
+    });
+    document.querySelectorAll("[data-cmd]").forEach(b => b.onclick = () => runCmd(b.dataset.cmd));
+
+    // Resize
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Animation Loop
+    let t = 0;
+    function animate() {
+      requestAnimationFrame(animate);
+      t += 0.008;
+
+      if (autoOrbit && !isDragging) targetSpherical.theta += 0.0018;
+
+      spherical.theta += (targetSpherical.theta - spherical.theta) * 0.08;
+      spherical.phi += (targetSpherical.phi - spherical.phi) * 0.08;
+      spherical.radius += (targetSpherical.radius - spherical.radius) * 0.08;
+      lookTarget.lerp(desiredLook, 0.08);
+      updateCameraFromSpherical();
+
+      coreWire.rotation.y = t * 0.6;
+      coreWire.rotation.x = t * 0.3;
+      coreInner.rotation.y = -t * 0.8;
+      techRingGroup.rotation.y = t * 0.25;
+      stars.rotation.y = t * 0.03;
+
+      nodeGroups.forEach((n, idx) => {
+        n.mesh.rotation.y = t * 1.4 + idx;
+        n.mesh.rotation.x = t * 0.7 + idx;
+        n.sprite.position.y = 2.25 + Math.sin(t * 2.5 + idx) * 0.22;
+      });
+
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
